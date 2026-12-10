@@ -21,3 +21,28 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Seat(models.Model):
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name="seats",
+    )
+
+    section = models.CharField(max_length=50)
+    row = models.CharField(max_length=10)
+    number = models.PositiveSmallIntegerField()
+    price = models.DecimalField(decimal_places=2, max_digits=10)
+
+    class Meta:
+        ordering = ["event", "section", "row", "number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "section", "row", "number"],
+                name="unique_seat_per_event",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.section} {self.row}-{self.number}"
