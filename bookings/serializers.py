@@ -21,7 +21,8 @@ class BookedSeatSerializer(serializers.ModelSerializer):
 
 class BookingSerializer(serializers.ModelSerializer):
     seat = BookedSeatSerializer(read_only=True)
+    ticket_code = serializers.UUIDField(source="ticket.code", read_only=True, default=None)
 
     class Meta:
         model = Booking
-        fields = ["id", "status", "seat", "expires_at", "created_at"]
+        fields = ["id", "status", "seat", "expires_at", "ticket_code", "created_at"]

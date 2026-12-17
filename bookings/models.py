@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -52,3 +54,13 @@ class Booking(models.Model):
 
     def __str__(self):
         return f"{self.user} - {self.seat} ({self.status})"
+
+
+class Ticket(models.Model):
+    booking = models.OneToOneField(Booking, on_delete=models.PROTECT, related_name="ticket")
+    code = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    issued_at = models.DateTimeField(auto_now_add=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return str(self.code)

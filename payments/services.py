@@ -5,7 +5,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from bookings.models import Booking
+from bookings.models import Booking, Ticket
+from bookings.tasks import send_ticket_email
 
 from .models import Payment, WebhookEvent
 
@@ -78,4 +79,6 @@ def process_gateway_event(event, raw_payload):
         booking.save(update_fields=["status", "updated_at"])
         payment.status = Payment.Status.SUCCEEDED
         payment.save(update_fields=["status", "gateway_txn_id", "updated_at"])
+        ticket = Ticket.objects.create(booking=booking)
+        transaction.on_commit(lambda: send_ticket_email.delay(ticket.id))
         return "confirmed"

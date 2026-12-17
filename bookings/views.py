@@ -1,5 +1,7 @@
+from django.http import HttpResponse
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from accounts.permissions import IsBuyer
@@ -7,6 +9,7 @@ from accounts.permissions import IsBuyer
 from .models import Booking
 from .serializers import BookingCreateSerializer, BookingSerializer
 from .services import BookingError, BookingNotFound, SeatUnavailable, cancel_booking, hold_seat
+from .tickets import render_ticket_pdf
 
 
 class BookingViewSet(
@@ -20,7 +23,9 @@ class BookingViewSet(
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
-        return Booking.objects.filter(user=self.request.user).select_related("seat__event")
+        return Booking.objects.filter(user=self.request.user).select_related(
+            "seat__event", "ticket"
+        )
 
     def get_permissions(self):
         if self.action == "create":
@@ -47,3 +52,15 @@ class BookingViewSet(
         except BookingError as error:
             return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(BookingSerializer(booking).data)
+
+    @action(detail=True)
+    def ticket(self, request, pk=None):
+        booking = self.get_object()
+        ticket = getattr(booking, "ticket", None)
+        if booking.status != Booking.Status.CONFIRMED or ticket is None:
+            raise NotFound("This booking has no ticket yet.")
+        return HttpResponse(
+            render_ticket_pdf(ticket),
+            content_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="ticket-{ticket.code}.pdf"'},
+        )
