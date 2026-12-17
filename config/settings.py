@@ -50,7 +50,19 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    "DEFAULT_THROTTLE_RATES": {
+        "bookings": env("BOOKING_RATE_LIMIT", default="10/minute"),
+        "login": env("LOGIN_RATE_LIMIT", default="10/minute"),
+    },
 }
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("REDIS_CACHE_URL", default="redis://localhost:6379/1"),
+    },
+}
+EVENT_LIST_CACHE_SECONDS = env.int("EVENT_LIST_CACHE_SECONDS", default=300)
 
 SEAT_HOLD_MINUTES = env.int("SEAT_HOLD_MINUTES", default=10)
 

@@ -3,6 +3,7 @@ from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from accounts.permissions import IsBuyer
 
@@ -19,6 +20,12 @@ class BookingViewSet(
     viewsets.GenericViewSet,
 ):
     serializer_class = BookingSerializer
+    throttle_scope = "bookings"
+
+    def get_throttles(self):
+        if self.action == "create":
+            return [ScopedRateThrottle()]
+        return []
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

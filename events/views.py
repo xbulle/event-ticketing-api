@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.db.models.deletion import ProtectedError
@@ -9,6 +11,7 @@ from rest_framework.response import Response
 from accounts.permissions import IsOrganizer
 from bookings.models import Booking
 
+from .cache import list_cache_key
 from .models import Event, Seat
 from .permissions import IsEventOwnerOrAdmin
 from .serializers import EventSerializer, SeatSerializer
@@ -41,6 +44,14 @@ class EventViewSet(viewsets.ModelViewSet):
         if self.action == "seats" and self.request.method == "POST":
             return [permissions.IsAuthenticated(), IsEventOwnerOrAdmin()]
         return [permissions.AllowAny()]
+
+    def list(self, request, *args, **kwargs):
+        key = list_cache_key(request.build_absolute_uri())
+        data = cache.get(key)
+        if data is None:
+            data = super().list(request, *args, **kwargs).data
+            cache.set(key, data, settings.EVENT_LIST_CACHE_SECONDS)
+        return Response(data)
 
     def perform_create(self, serializer):
         serializer.save(organizer=self.request.user)
