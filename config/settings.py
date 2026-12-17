@@ -52,6 +52,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
 }
 
+SEAT_HOLD_MINUTES = env.int("SEAT_HOLD_MINUTES", default=10)
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',

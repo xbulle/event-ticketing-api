@@ -1,3 +1,49 @@
-from django.shortcuts import render
+from rest_framework import mixins, permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
-# Create your views here.
+from accounts.permissions import IsBuyer
+
+from .models import Booking
+from .serializers import BookingCreateSerializer, BookingSerializer
+from .services import BookingError, BookingNotFound, SeatUnavailable, cancel_booking, hold_seat
+
+
+class BookingViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = BookingSerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
+        return Booking.objects.filter(user=self.request.user).select_related("seat__event")
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [IsBuyer()]
+        return [permissions.IsAuthenticated()]
+
+    def create(self, request, *args, **kwargs):
+        data = BookingCreateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            booking = hold_seat(request.user, data.validated_data["seat_id"])
+        except SeatUnavailable as error:
+            return Response({"detail": str(error)}, status=status.HTTP_409_CONFLICT)
+        except BookingError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(BookingSerializer(booking).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        try:
+            booking = cancel_booking(request.user, pk)
+        except BookingNotFound as error:
+            return Response({"detail": str(error)}, status=status.HTTP_404_NOT_FOUND)
+        except BookingError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(BookingSerializer(booking).data)

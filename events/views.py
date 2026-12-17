@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.db.models.deletion import ProtectedError
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -7,6 +7,7 @@ from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
 from accounts.permissions import IsOrganizer
+from bookings.models import Booking
 
 from .models import Event, Seat
 from .permissions import IsEventOwnerOrAdmin
@@ -60,7 +61,8 @@ class EventViewSet(viewsets.ModelViewSet):
         event = self.get_object()
         if request.method == "POST":
             return self._create_seats(request, event)
-        seats = Seat.objects.filter(event=event)
+        taken = Booking.objects.active().filter(seat=OuterRef("pk"))
+        seats = Seat.objects.filter(event=event).annotate(is_available=~Exists(taken))
         return Response(SeatSerializer(seats, many=True).data)
 
     def _create_seats(self, request, event):

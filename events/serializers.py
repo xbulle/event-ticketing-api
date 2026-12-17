@@ -18,9 +18,11 @@ class EventSerializer(serializers.ModelSerializer):
 
 
 class SeatSerializer(serializers.ModelSerializer):
+    is_available = serializers.BooleanField(read_only=True, default=True)
+
     class Meta:
         model = Seat
-        fields = ["id", "section", "row", "number", "price"]
+        fields = ["id", "section", "row", "number", "price", "is_available"]
 
     def validate_price(self, value):
         if value < 0:
