@@ -7,6 +7,7 @@ from django.utils import timezone
 from events.models import Seat
 
 from .models import Booking
+from .tasks import expire_hold
 
 
 class BookingError(Exception):
@@ -45,11 +46,15 @@ def hold_seat(user, seat_id):
             ).exists():
                 raise SeatUnavailable("This seat is already taken.")
 
-            return Booking.objects.create(
+            booking = Booking.objects.create(
                 user=user,
                 seat=seat,
                 expires_at=now + timedelta(minutes=settings.SEAT_HOLD_MINUTES),
             )
+            transaction.on_commit(
+                lambda: expire_hold.apply_async((booking.id,), eta=booking.expires_at)
+            )
+            return booking
     except IntegrityError:
         raise SeatUnavailable("This seat is already taken.")
 

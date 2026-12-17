@@ -54,6 +54,17 @@ REST_FRAMEWORK = {
 
 SEAT_HOLD_MINUTES = env.int("SEAT_HOLD_MINUTES", default=10)
 
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_BEAT_SCHEDULE = {
+    "release-expired-holds": {
+        "task": "bookings.tasks.release_expired_holds",
+        "schedule": 60.0,
+    },
+}
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
