@@ -1,9 +1,74 @@
-from rest_framework import viewsets
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.response import Response
 
-from .models import Event
-from .serializers import EventSerializer
+from accounts.permissions import IsOrganizer
+
+from .models import Event, Seat
+from .permissions import IsEventOwnerOrAdmin
+from .serializers import EventSerializer, SeatSerializer
 
 
-class EventViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Event.objects.filter(is_published=True).select_related("organizer")
+class Conflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "The request conflicts with the current state of this resource."
+
+
+class EventViewSet(viewsets.ModelViewSet):
     serializer_class = EventSerializer
+
+    def get_queryset(self):
+        events = Event.objects.select_related("organizer")
+        user = self.request.user
+        if self.action == "list" or not user.is_authenticated:
+            return events.filter(is_published=True)
+        if self.action == "mine":
+            return events.filter(organizer=user)
+        if user.is_platform_admin:
+            return events
+        return events.filter(Q(is_published=True) | Q(organizer=user))
+
+    def get_permissions(self):
+        if self.action in ("create", "mine"):
+            return [IsOrganizer()]
+        if self.action in ("update", "partial_update", "destroy"):
+            return [permissions.IsAuthenticated(), IsEventOwnerOrAdmin()]
+        if self.action == "seats" and self.request.method == "POST":
+            return [permissions.IsAuthenticated(), IsEventOwnerOrAdmin()]
+        return [permissions.AllowAny()]
+
+    def perform_create(self, serializer):
+        serializer.save(organizer=self.request.user)
+
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError:
+            raise Conflict("This event has bookings and cannot be deleted. Unpublish it instead.")
+
+    @action(detail=False)
+    def mine(self, request):
+        page = self.paginate_queryset(self.get_queryset())
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+    @action(detail=True, methods=["get", "post"])
+    def seats(self, request, pk=None):
+        event = self.get_object()
+        if request.method == "POST":
+            return self._create_seats(request, event)
+        seats = Seat.objects.filter(event=event)
+        return Response(SeatSerializer(seats, many=True).data)
+
+    def _create_seats(self, request, event):
+        serializer = SeatSerializer(data=request.data, many=isinstance(request.data, list))
+        serializer.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                serializer.save(event=event)
+        except IntegrityError:
+            raise ValidationError("One or more of these seats already exist for this event.")
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

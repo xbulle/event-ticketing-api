@@ -27,5 +27,9 @@ class User(AbstractUser):
     def is_buyer(self):
         return self.role == self.Role.BUYER
 
+    @property
+    def is_platform_admin(self):
+        return self.role == self.Role.ADMIN or self.is_superuser
+
     def __str__(self):
         return self.username
