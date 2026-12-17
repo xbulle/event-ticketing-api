@@ -1,6 +1,8 @@
 import json
 
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -37,6 +39,10 @@ class PaymentViewSet(
             return Payment.objects.none()
         return Payment.objects.filter(booking__user=self.request.user)
 
+    @extend_schema(
+        request=PaymentCreateSerializer,
+        responses={201: PaymentSerializer, 200: PaymentSerializer},
+    )
     def create(self, request, *args, **kwargs):
         data = PaymentCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -56,6 +62,19 @@ class GatewayWebhookView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        tags=["webhooks"],
+        request=GatewayEventSerializer,
+        responses={200: OpenApiTypes.OBJECT},
+        parameters=[
+            OpenApiParameter(
+                "X-Gateway-Signature",
+                location=OpenApiParameter.HEADER,
+                required=True,
+                description="HMAC-SHA256 of the raw body, signed with the shared secret.",
+            )
+        ],
+    )
     def post(self, request):
         body = request.body
         if not is_valid_signature(body, request.headers.get("X-Gateway-Signature")):
@@ -77,6 +96,11 @@ class MockGatewayCheckoutView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        tags=["mock-gateway"],
+        request=MockCheckoutSerializer,
+        responses={202: OpenApiTypes.OBJECT},
+    )
     def post(self, request, reference):
         payment = get_object_or_404(Payment, reference=reference)
         choice = MockCheckoutSerializer(data=request.data)

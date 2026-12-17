@@ -48,12 +48,20 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_THROTTLE_RATES": {
         "bookings": env("BOOKING_RATE_LIMIT", default="10/minute"),
         "login": env("LOGIN_RATE_LIMIT", default="10/minute"),
     },
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Event Ticketing API",
+    "DESCRIPTION": "Book seats for events, pay through a mock gateway and receive PDF tickets.",
+    "VERSION": "1.0.0",
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 CACHES = {

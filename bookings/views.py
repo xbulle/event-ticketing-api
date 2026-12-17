@@ -1,4 +1,6 @@
 from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
@@ -39,6 +41,7 @@ class BookingViewSet(
             return [IsBuyer()]
         return [permissions.IsAuthenticated()]
 
+    @extend_schema(request=BookingCreateSerializer, responses={201: BookingSerializer})
     def create(self, request, *args, **kwargs):
         data = BookingCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -50,6 +53,7 @@ class BookingViewSet(
             return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(BookingSerializer(booking).data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(request=None, responses=BookingSerializer)
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         try:
@@ -60,6 +64,7 @@ class BookingViewSet(
             return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(BookingSerializer(booking).data)
 
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
     @action(detail=True)
     def ticket(self, request, pk=None):
         booking = self.get_object()

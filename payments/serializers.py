@@ -15,7 +15,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         model = Payment
         fields = ["id", "booking", "amount", "reference", "status", "checkout_url", "created_at"]
 
-    def get_checkout_url(self, payment):
+    def get_checkout_url(self, payment) -> str | None:
         if payment.status != Payment.Status.PENDING:
             return None
         path = reverse("mock-gateway-checkout", args=[payment.reference])

@@ -3,6 +3,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.db.models.deletion import ProtectedError
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, ValidationError
@@ -62,11 +63,18 @@ class EventViewSet(viewsets.ModelViewSet):
         except ProtectedError:
             raise Conflict("This event has bookings and cannot be deleted. Unpublish it instead.")
 
+    @extend_schema(responses=EventSerializer(many=True))
     @action(detail=False)
     def mine(self, request):
         page = self.paginate_queryset(self.get_queryset())
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
+    @extend_schema(methods=["GET"], responses=SeatSerializer(many=True))
+    @extend_schema(
+        methods=["POST"],
+        request=SeatSerializer(many=True),
+        responses={201: SeatSerializer(many=True)},
+    )
     @action(detail=True, methods=["get", "post"])
     def seats(self, request, pk=None):
         event = self.get_object()
